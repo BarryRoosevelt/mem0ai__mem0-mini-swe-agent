@@ -13,87 +13,102 @@ on:
 
 jobs:
   lint:
+    name: Code Standards and Type Check
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cli/node
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
+      - name: Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
-          version: 10
+          version: '10'
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Set up Node.js 20
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: 20
-          cache: 'pnpm'
-          cache-dependency-path: cli/node/pnpm-lock.yaml
+          node-version: '20'
 
       - name: Install dependencies
-        working-directory: cli/node
         run: pnpm install --frozen-lockfile
 
-      - name: Lint
-        working-directory: cli/node
-        run: pnpm run lint
+      - name: Run code standards check
+        run: pnpm lint
 
-      - name: Type check
-        working-directory: cli/node
-        run: pnpm run typecheck
+      - name: Run TypeScript type check
+        run: pnpm typecheck
 
   test:
+    name: Tests (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: true
       matrix:
-        node-version: [20, 22]
+        node-version: ['20', '22']
+    defaults:
+      run:
+        working-directory: cli/node
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
+      - name: Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
-          version: 10
+          version: '10'
 
-      - name: Setup Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+      - name: Set up Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ matrix.node-version }}
-          cache: 'pnpm'
-          cache-dependency-path: cli/node/pnpm-lock.yaml
 
       - name: Install dependencies
-        working-directory: cli/node
         run: pnpm install --frozen-lockfile
 
       - name: Run tests
-        working-directory: cli/node
-        run: pnpm run test
+        run: pnpm test
 
   build:
+    name: Build and Entry File Check
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cli/node
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
+      - name: Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
-          version: 10
+          version: '10'
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Set up Node.js 20
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: 20
-          cache: 'pnpm'
-          cache-dependency-path: cli/node/pnpm-lock.yaml
+          node-version: '20'
 
       - name: Install dependencies
-        working-directory: cli/node
         run: pnpm install --frozen-lockfile
 
-      - name: Build
-        working-directory: cli/node
-        run: pnpm run build
+      - name: Build package
+        run: pnpm build
 
-      - name: Verify dist output
+      - name: Check CLI entry file
         run: |
-          test -f cli/node/dist/index.js || (echo "Build output missing: dist/index.js" && exit 1)
+          if [ ! -f dist/index.js ]; then
+            echo "::error::Expected CLI JavaScript entry file 'dist/index.js' was not found after the build."
+            echo "Contents of the CLI package directory:"
+            ls -la
+            if [ -d dist ]; then
+              echo "Contents of dist/:"
+              ls -la dist
+            else
+              echo "The dist/ directory was not created."
+            fi
+            exit 1
+          fi
+          echo "Verified CLI entry file: dist/index.js"
